@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Negotiation AI</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #08090d;
+    --surface: #0f1117;
+    --surface2: #161820;
+    --border: rgba(255,255,255,0.06);
+    --border2: rgba(255,255,255,0.1);
+    --text: #dde1f0;
+    --muted: rgba(255,255,255,0.3);
+    --accent: #4a9eff;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --purple: #a78bfa;
+  }
+
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'IBM Plex Sans', sans-serif; }
+
+  /* ── LAYOUT ── */
+  .app { display: grid; grid-template-rows: 52px 1fr; height: 100vh; }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center;
+    padding: 0 24px; gap: 16px;
+  }
+
+  .logo { font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 500; color: var(--accent); letter-spacing: 0.08em; }
+  .logo span { color: var(--muted); }
+  .header-sep { width: 1px; height: 18px; background: var(--border2); }
+
+  .mode-tabs { display: flex; gap: 4px; margin-left: auto; }
+  .tab {
+    padding: 6px 16px; border-radius: 6px; font-size: 12px;
+    font-family: 'IBM Plex Mono', monospace; cursor: pointer;
+    border: 1px solid var(--border); color: var(--muted);
+    background: transparent; letter-spacing: 0.04em;
+    transition: all 0.15s;
+  }
+  .tab:hover { color: var(--text); border-color: var(--border2); }
+  .tab.active { background: var(--surface2); color: var(--accent); border-color: rgba(74,158,255,0.3); }
+
+  main { display: grid; grid-template-columns: 380px 1fr; overflow: hidden; }
+
+  /* ── LEFT PANEL ── */
+  .left-panel {
+    border-right: 1px solid var(--border);
+    overflow-y: auto; padding: 24px 20px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+
+  .panel-title { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 4px; }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12px; color: var(--muted); letter-spacing: 0.04em; }
+
+  input, textarea, select {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif; font-size: 13px;
+    padding: 10px 12px; width: 100%;
+    transition: border-color 0.15s; outline: none; resize: vertical;
+  }
+  input:focus, textarea:focus, select:focus { border-color: rgba(74,158,255,0.4); }
+  select option { background: var(--surface2); }
+  textarea { min-height: 80px; line-height: 1.5; }
+
+  .divider { height: 1px; background: var(--border); }
+
+  .btn {
+    padding: 11px 20px; border-radius: 8px; font-size: 13px;
+    font-family: 'IBM Plex Mono', monospace; cursor: pointer;
+    letter-spacing: 0.06em; transition: all 0.15s; font-weight: 500;
+    border: none; width: 100%;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #3b8fe8; }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-primary:disabled { background: var(--surface2); color: var(--muted); cursor: not-allowed; transform: none; }
+
+  /* Coach history */
+  .history-wrap { display: flex; flex-direction: column; gap: 8px; }
+  .history-msg {
+    padding: 10px 12px; border-radius: 6px; font-size: 12px; line-height: 1.5;
+    border: 1px solid var(--border);
+  }
+  .history-msg.them { background: var(--surface2); color: var(--text); }
+  .history-msg.you { background: rgba(74,158,255,0.08); border-color: rgba(74,158,255,0.2); color: var(--accent); }
+  .history-msg .msg-label { font-size: 10px; color: var(--muted); margin-bottom: 4px; letter-spacing: 0.06em; font-family: 'IBM Plex Mono', monospace; }
+
+  .add-response-btn {
+    padding: 6px 12px; font-size: 11px; border-radius: 5px;
+    border: 1px solid var(--border); background: transparent;
+    color: var(--muted); cursor: pointer; font-family: 'IBM Plex Mono', monospace;
+    transition: all 0.15s; margin-top: 4px;
+  }
+  .add-response-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── RIGHT PANEL ── */
+  .right-panel { overflow-y: auto; padding: 28px 28px; display: flex; flex-direction: column; gap: 20px; }
+
+  .empty-state {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    color: var(--muted); gap: 12px; text-align: center;
+  }
+  .empty-icon { font-size: 40px; opacity: 0.3; }
+  .empty-title { font-size: 15px; color: rgba(255,255,255,0.2); }
+  .empty-sub { font-size: 12px; color: rgba(255,255,255,0.12); max-width: 280px; line-height: 1.6; }
+
+  .loading { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; font-family: 'IBM Plex Mono', monospace; }
+  .spinner { width: 16px; height: 16px; border: 2px solid var(--border2); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── RESULT CARDS ── */
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 18px 20px;
+  }
+
+  .card-title {
+    font-family: 'IBM Plex Mono', monospace; font-size: 10px;
+    color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase;
+    margin-bottom: 12px; padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .card p { font-size: 13px; line-height: 1.7; color: var(--text); }
+
+  /* Move badge */
+  .move-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 16px; border-radius: 20px; font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px; font-weight: 500; letter-spacing: 0.06em; margin-bottom: 12px;
+  }
+  .move-PUSH { background: rgba(248,113,113,0.1); color: var(--red); border: 1px solid rgba(248,113,113,0.2); }
+  .move-HOLD { background: rgba(251,191,36,0.1); color: var(--amber); border: 1px solid rgba(251,191,36,0.2); }
+  .move-COMPROMISE { background: rgba(52,211,153,0.1); color: var(--green); border: 1px solid rgba(52,211,153,0.2); }
+  .move-ANCHOR\ HIGH { background: rgba(248,113,113,0.1); color: var(--red); border: 1px solid rgba(248,113,113,0.2); }
+  .move-WALK\ AWAY { background: rgba(167,139,250,0.1); color: var(--purple); border: 1px solid rgba(167,139,250,0.2); }
+
+  .opening-line {
+    background: var(--surface2); border-left: 3px solid var(--accent);
+    border-radius: 0 6px 6px 0; padding: 12px 14px;
+    font-size: 13px; line-height: 1.6; color: var(--text);
+    font-style: italic; margin-top: 10px;
+  }
+
+  /* Scenarios */
+  .scenarios-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .scenario-card { background: var(--surface2); border-radius: 8px; padding: 14px; border: 1px solid var(--border); }
+  .scenario-name { font-size: 11px; font-weight: 500; margin-bottom: 4px; font-family: 'IBM Plex Mono', monospace; }
+  .scenario-prob { font-size: 20px; font-weight: 500; margin-bottom: 6px; }
+  .scenario-outcome { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .scenario-card.best .scenario-name { color: var(--green); }
+  .scenario-card.best .scenario-prob { color: var(--green); }
+  .scenario-card.likely .scenario-name { color: var(--amber); }
+  .scenario-card.likely .scenario-prob { color: var(--amber); }
+  .scenario-card.worst .scenario-name { color: var(--red); }
+  .scenario-card.worst .scenario-prob { color: var(--red); }
+
+  /* Tactics */
+  .tactics-list { display: flex; flex-direction: column; gap: 10px; }
+  .tactic-item { display: flex; gap: 12px; align-items: flex-start; }
+  .tactic-num { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--accent); min-width: 20px; margin-top: 1px; }
+  .tactic-name { font-size: 12px; font-weight: 500; color: var(--text); margin-bottom: 2px; }
+  .tactic-how { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+  /* Red flags */
+  .flags-list { display: flex; flex-direction: column; gap: 8px; }
+  .flag-item { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--text); line-height: 1.5; }
+  .flag-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); margin-top: 6px; flex-shrink: 0; }
+
+  /* Two-col */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* ── COACH RESULTS ── */
+  .danger-low { color: var(--green); }
+  .danger-medium { color: var(--amber); }
+  .danger-high { color: var(--red); }
+
+  .momentum-badge {
+    display: inline-flex; gap: 6px; align-items: center;
+    font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+    padding: 4px 10px; border-radius: 4px;
+  }
+  .momentum-you { background: rgba(52,211,153,0.1); color: var(--green); }
+  .momentum-them { background: rgba(248,113,113,0.1); color: var(--red); }
+  .momentum-neutral { background: rgba(255,255,255,0.05); color: var(--muted); }
+
+  .response-options { display: flex; flex-direction: column; gap: 10px; }
+  .response-option {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 14px 16px; cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .response-option:hover { border-color: rgba(74,158,255,0.3); }
+  .response-strategy { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--accent); letter-spacing: 0.08em; margin-bottom: 6px; }
+  .response-line { font-size: 13px; color: var(--text); line-height: 1.5; margin-bottom: 6px; font-style: italic; }
+  .response-outcome { font-size: 11px; color: var(--muted); }
+  .response-option:hover .response-strategy { color: var(--accent); }
+
+  .do-not-say {
+    background: rgba(248,113,113,0.06); border: 1px solid rgba(248,113,113,0.15);
+    border-radius: 8px; padding: 12px 14px; font-size: 13px;
+    color: var(--red); line-height: 1.6;
+  }
+
+  .coach-tip {
+    background: rgba(74,158,255,0.06); border: 1px solid rgba(74,158,255,0.15);
+    border-radius: 8px; padding: 12px 14px; font-size: 13px;
+    color: var(--accent); line-height: 1.6;
+  }
+
+  .emotion-badge {
+    display: inline-block; font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; padding: 3px 10px; border-radius: 4px;
+    background: var(--surface2); color: var(--amber); border: 1px solid var(--border);
+    letter-spacing: 0.06em; text-transform: uppercase;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <span class="logo">NEGO<span>AI</span></span>
+    <div class="header-sep"></div>
+    <span style="font-size:12px;color:var(--muted)">game theory negotiation assistant</span>
+    <div class="mode-tabs">
+      <button class="tab active" onclick="switchMode('plan')" id="tab-plan">PLAN</button>
+      <button class="tab" onclick="switchMode('coach')" id="tab-coach">COACH</button>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ── LEFT PANEL ── -->
+    <div class="left-panel" id="left-panel">
+
+      <!-- PLAN MODE -->
+      <div id="plan-inputs">
+        <div class="panel-title">Negotiation Setup</div>
+
+        <div class="field">
+          <label>Negotiation type</label>
+          <select id="neg-type">
+            <option value="salary">Salary negotiation</option>
+            <option value="business deal">Business deal</option>
+            <option value="price negotiation">Price negotiation</option>
+            <option value="contract">Contract terms</option>
+            <option value="partnership">Partnership / equity</option>
+            <option value="general">General negotiation</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>What do you want? (your goal)</label>
+          <textarea id="your-goal" placeholder="e.g. Get a salary of $95k, up from their offer of $80k"></textarea>
+        </div>
+
+        <div class="field">
+          <label>What do you think they want?</label>
+          <textarea id="their-goal" placeholder="e.g. Hire me at the lowest budget they can, while keeping me happy"></textarea>
+        </div>
+
+        <div class="field">
+          <label>Context (optional but helps)</label>
+          <textarea id="context" placeholder="e.g. I have a competing offer for $88k. I've been at this company 2 years. The market rate is $90-100k."></textarea>
+        </div>
+
+        <button class="btn btn-primary" id="plan-btn" onclick="runPlan()">ANALYZE NEGOTIATION →</button>
+      </div>
+
+      <!-- COACH MODE (hidden initially) -->
+      <div id="coach-inputs" style="display:none">
+        <div class="panel-title">Live Coaching</div>
+
+        <div class="field">
+          <label>Your goal (keep it brief)</label>
+          <input type="text" id="coach-goal" placeholder="e.g. Get $95k salary">
+        </div>
+
+        <div class="field">
+          <label>Context</label>
+          <textarea id="coach-context" placeholder="Brief context about the negotiation..." style="min-height:60px"></textarea>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="panel-title" style="margin-top:4px">Conversation</div>
+
+        <div class="history-wrap" id="history-wrap"></div>
+
+        <div class="field">
+          <label>What did they just say?</label>
+          <textarea id="their-message" placeholder="Paste exactly what they said..." style="min-height:72px"></textarea>
+        </div>
+
+        <button class="btn btn-primary" id="coach-btn" onclick="runCoach()">GET COACHING →</button>
+      </div>
+
+    </div>
+
+    <!-- ── RIGHT PANEL ── -->
+    <div class="right-panel" id="right-panel">
+      <div class="empty-state" id="empty-state">
+        <div class="empty-icon">⚖</div>
+        <div class="empty-title">Ready to analyze</div>
+        <div class="empty-sub">Fill in the details on the left and hit Analyze to get your game theory breakdown.</div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+let mode = 'plan';
+let coachHistory = [];
+
+function switchMode(m) {
+  mode = m;
+  document.getElementById('tab-plan').classList.toggle('active', m === 'plan');
+  document.getElementById('tab-coach').classList.toggle('active', m === 'coach');
+  document.getElementById('plan-inputs').style.display = m === 'plan' ? 'flex' : 'none';
+  document.getElementById('plan-inputs').style.flexDirection = 'column';
+  document.getElementById('plan-inputs').style.gap = '16px';
+  document.getElementById('coach-inputs').style.display = m === 'coach' ? 'flex' : 'none';
+  document.getElementById('coach-inputs').style.flexDirection = 'column';
+  document.getElementById('coach-inputs').style.gap = '16px';
+  showEmpty(m === 'plan'
+    ? 'Fill in the details on the left and hit Analyze to get your game theory breakdown.'
+    : 'Enter context and what they said. Hit Coach to get your real-time response options.');
+}
+
+function showEmpty(msg) {
+  document.getElementById('right-panel').innerHTML = `
+    <div class="empty-state">
+      <div class="empty-icon">⚖</div>
+      <div class="empty-title">Ready to analyze</div>
+      <div class="empty-sub">${msg}</div>
+    </div>`;
+}
+
+function showLoading(msg) {
+  document.getElementById('right-panel').innerHTML = `
+    <div class="empty-state">
+      <div class="loading"><div class="spinner"></div>${msg}</div>
+    </div>`;
+}
+
+// ── PLAN ─────────────────────────────────────────────────────────────────
+async function runPlan() {
+  const yourGoal  = document.getElementById('your-goal').value.trim();
+  const theirGoal = document.getElementById('their-goal').value.trim();
+  if (!yourGoal || !theirGoal) { alert('Please fill in your goal and what they want.'); return; }
+
+  const btn = document.getElementById('plan-btn');
+  btn.disabled = true; btn.textContent = 'ANALYZING...';
+  showLoading('Running game theory analysis...');
+
+  try {
+    const res = await fetch('/api/plan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        your_goal: yourGoal,
+        their_goal: theirGoal,
+        context: document.getElementById('context').value.trim(),
+        type: document.getElementById('neg-type').value
+      })
+    });
+
+    const d = await res.json();
+    renderPlan(d);
+  } catch(e) {
+    document.getElementById('right-panel').innerHTML = `<div class="empty-state"><div class="empty-title" style="color:var(--red)">Error — make sure your server is running and API key is set.</div></div>`;
+  }
+
+  btn.disabled = false; btn.textContent = 'ANALYZE NEGOTIATION →';
+}
+
+function renderPlan(d) {
+  const moveClass = 'move-' + d.recommended_move.action;
+  const html = `
+    <div class="card">
+      <div class="card-title">Situation Analysis</div>
+      <p>${d.situation_analysis}</p>
+      <p style="margin-top:10px;font-size:12px;color:var(--muted)">${d.power_balance}</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Recommended Move</div>
+      <div class="move-badge ${moveClass}">${d.recommended_move.action}</div>
+      <p>${d.recommended_move.explanation}</p>
+      <div class="opening-line">"${d.recommended_move.opening_line}"</div>
+    </div>
+
+    <div class="scenarios-grid">
+      ${d.scenarios.map((s, i) => `
+        <div class="scenario-card ${['best','likely','worst'][i]}">
+          <div class="scenario-name">${s.name}</div>
+          <div class="scenario-prob">${s.probability}</div>
+          <div class="scenario-outcome">${s.outcome}</div>
+        </div>
+      `).join('')}
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">Game Theory Model</div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div>
+            <div style="font-size:11px;color:var(--accent);font-family:'IBM Plex Mono',monospace;margin-bottom:4px">YOUR STRATEGY</div>
+            <p style="font-size:12px">${d.game_theory_model.your_best_strategy}</p>
+          </div>
+          <div>
+            <div style="font-size:11px;color:var(--red);font-family:'IBM Plex Mono',monospace;margin-bottom:4px">THEIR LIKELY MOVE</div>
+            <p style="font-size:12px">${d.game_theory_model.their_likely_strategy}</p>
+          </div>
+          <div>
+            <div style="font-size:11px;color:var(--amber);font-family:'IBM Plex Mono',monospace;margin-bottom:4px">EXPECTED SETTLEMENT</div>
+            <p style="font-size:12px">${d.game_theory_model.nash_equilibrium}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Your BATNA</div>
+        <p style="font-size:13px">${d.batna}</p>
+        <div style="margin-top:16px">
+          <div class="card-title" style="margin-bottom:8px">Red Flags</div>
+          <div class="flags-list">
+            ${d.red_flags.map(f => `<div class="flag-item"><div class="flag-dot"></div>${f}</div>`).join('')}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Tactical Playbook</div>
+      <div class="tactics-list">
+        ${d.tactics.map((t, i) => `
+          <div class="tactic-item">
+            <div class="tactic-num">0${i+1}</div>
+            <div>
+              <div class="tactic-name">${t.tactic}</div>
+              <div class="tactic-how">${t.how}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+  document.getElementById('right-panel').innerHTML = html;
+}
+
+// ── COACH ────────────────────────────────────────────────────────────────
+async function runCoach() {
+  const theirMsg = document.getElementById('their-message').value.trim();
+  const goal     = document.getElementById('coach-goal').value.trim();
+  if (!theirMsg || !goal) { alert('Please enter your goal and what they said.'); return; }
+
+  const btn = document.getElementById('coach-btn');
+  btn.disabled = true; btn.textContent = 'COACHING...';
+  showLoading('Reading the room...');
+
+  try {
+    const res = await fetch('/api/coach', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        their_message: theirMsg,
+        your_goal: goal,
+        context: document.getElementById('coach-context').value.trim(),
+        history: coachHistory
+      })
+    });
+
+    const d = await res.json();
+
+    // Add to history
+    coachHistory.push({ role: 'them', message: theirMsg });
+    addHistoryMsg('them', theirMsg);
+    document.getElementById('their-message').value = '';
+
+    renderCoach(d);
+  } catch(e) {
+    document.getElementById('right-panel').innerHTML = `<div class="empty-state"><div class="empty-title" style="color:var(--red)">Error — make sure your server is running and API key is set.</div></div>`;
+  }
+
+  btn.disabled = false; btn.textContent = 'GET COACHING →';
+}
+
+function addHistoryMsg(role, msg) {
+  const wrap = document.getElementById('history-wrap');
+  const div = document.createElement('div');
+  div.className = `history-msg ${role}`;
+  div.innerHTML = `<div class="msg-label">${role === 'them' ? 'THEM' : 'YOU'}</div>${msg}`;
+  wrap.appendChild(div);
+}
+
+function useResponse(line) {
+  coachHistory.push({ role: 'you', message: line });
+  addHistoryMsg('you', line);
+  showEmpty('Your response logged. Enter what they say next to continue coaching.');
+}
+
+function renderCoach(d) {
+  const momentumClass = 'momentum-' + d.momentum;
+  const dangerClass   = 'danger-' + d.danger_level;
+
+  const html = `
+    <div class="card">
+      <div class="card-title">Reading Their Move</div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
+        <span class="emotion-badge">${d.emotion_detected}</span>
+        <span class="momentum-badge ${momentumClass}">momentum: ${d.momentum}</span>
+        <span class="${dangerClass}" style="font-size:12px;font-family:'IBM Plex Mono',monospace">● ${d.danger_level} danger</span>
+      </div>
+      <p>${d.read}</p>
+      <p style="font-size:12px;color:var(--muted);margin-top:8px">${d.danger_reason}</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Response Options — click to use</div>
+      <div class="response-options">
+        ${d.responses.map(r => `
+          <div class="response-option" onclick="useResponse('${r.line.replace(/'/g,"\\'")}')">
+            <div class="response-strategy">${r.strategy}</div>
+            <div class="response-line">"${r.line}"</div>
+            <div class="response-outcome">→ ${r.outcome}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Do Not Say</div>
+      <div class="do-not-say">${d.do_not_say}</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Coach Tip</div>
+      <div class="coach-tip">${d.coach_tip}</div>
+    </div>
+  `;
+  document.getElementById('right-panel').innerHTML = html;
+}
+
+// Init
+switchMode('plan');
+document.getElementById('plan-inputs').style.display = 'flex';
+document.getElementById('plan-inputs').style.flexDirection = 'column';
+document.getElementById('plan-inputs').style.gap = '16px';
+</script>
+</body>
+</html>
